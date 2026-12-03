@@ -1,258 +1,245 @@
-# 🦷 Spartacus: Dental Insurance Assistant
+# Spartacus — Dental Benefits Agent
 
-![Python](https://img.shields.io/badge/Python-3.x-blue)
-![Streamlit](https://img.shields.io/badge/Streamlit-App-red)
-![Status](https://img.shields.io/badge/Status-Rule--Based_Prototype-green)
+Spartacus is an educational AI agent that interprets dental-benefit
+questions, retrieves fictional plan information, calculates estimated
+costs, and adapts explanation styles using user feedback.
 
-## 🚀 Live Demo
+Developed by Samira Gevara.
 
-Try Spartacus here:  
-https://spartacus-dental-ai.streamlit.app/
+## Project Scope
 
-## Overview
+This project implements a Process Automation Agent using a
+planning-then-execution architecture.
 
-Spartacus is a dental insurance decision-support prototype that explores a simpler way to present procedure-related information.
+It extends an earlier rule-based Spartacus prototype with language-based
+planning, two tools, session memory, and reward-based response adaptation.
 
-The current application uses predefined Python rules to display simulated coverage ranges, approval categories, and documentation notes. It demonstrates the lookup workflow and interface that could support future integration with verified insurance information.
+All policy data is fictional. The application does not verify real
+insurance benefits, diagnose conditions, or guarantee coverage or payment.
 
-**Current status:** Working rule-based prototype. No language model or live insurance API is connected.
+## Features
 
----
+- Natural-language requests interpreted using OpenAI structured outputs
+- Benefits lookup with a source reference
+- Cost calculation using Python Decimal arithmetic
+- Follow-up requests using session memory
+- Brief and detailed explanations
+- Helpful/not-helpful feedback that influences future style selection
+- Scripted demonstration mode requiring no API key
+- Visible plan and tool activity
+- Validation and fallback messages
 
-## 🎥 Demo
+## Architecture
 
-### Crown Procedure
-![Spartacus crown demonstration](docs/spartacus-D2740-demo.png)
+1. Input processing validates request length and empty input.
+2. The language planner extracts an action and supplied details.
+3. The executor combines new details with session memory.
+4. The benefits tool retrieves fictional policy information.
+5. For estimates, the calculator applies the retrieved benefit rules.
+6. The response formatter presents tool results and source information.
+7. User feedback updates the explanation-style policy.
 
-### Adult Cleaning
-![Spartacus cleaning demonstration](docs/spartacus-D1110-demo.png)
+The language model interprets requests. It does not calculate costs or
+supply coverage percentages.
 
-### Orthodontic Treatment
-![Spartacus orthodontic demonstration](docs/spartacus-D8080-demo.png)
+## Tools
 
-### Unknown Procedure Code
-![Spartacus unknown-code demonstration](docs/spartacus-demo-unknown.png)
+### Benefits Lookup
 
-### Supported Demo Procedures
-![Spartacus procedure-code table](docs/spartacus-demo-procedure-codes.png)
+Reads `data/sample_plans.json` and retrieves a benefit by plan and
+procedure code. Unknown plans, missing procedures, and unreadable data
+return explicit errors rather than invented benefits.
 
-Screenshots document demonstration outputs and may reflect an earlier interface version.
+### Estimate Calculator
 
----
+Uses the allowed amount, coverage percentage, remaining deductible,
+deductible applicability, and remaining annual maximum.
 
-## Problem Statement
+The simplified calculation:
 
-Understanding dental coverage can involve reviewing several pieces of information:
+- Applies the deductible when required.
+- Applies coverage to the amount remaining after the deductible.
+- Caps insurance payment at the remaining annual maximum.
+- Calculates the patient share as allowed amount minus insurance payment.
 
-- Coverage percentages
-- Patient financial responsibility
-- Pre-authorization requirements
-- Supporting documentation
-- Plan exclusions and limitations
+It excludes charges above the allowed amount and other real-world
+policy rules.
 
-Spartacus explores how an organized interface could make this information easier to navigate. The current prototype demonstrates predefined lookups rather than actual policy verification.
+## Fictional Demonstration Data
 
----
+| Procedure | Demo Basic | Demo Plus | Deductible applies |
+|---|---:|---:|---|
+| D1110 — Cleaning | 100% | 100% | No |
+| D2391 — Filling | 80% | 90% | Yes |
+| D2740 — Crown | 50% | 60% | Yes |
 
-## Why This Matters
+Missing procedure data does not mean a procedure is excluded.
 
-Clear explanations can help people ask better questions about their dental benefits and treatment costs.
+## Memory
 
-This project focuses on presenting structured information in an accessible interface, with future development aimed at using verified sources and plan-specific information.
+Streamlit session state retains supplied request details, conversation
+history, and explanation feedback.
 
----
+Short follow-ups can reuse prior details. Previously supplied amounts
+remain in memory until changed or reset; users must update them when
+they no longer apply.
 
-## Solution
+Memory is temporary and is not a patient database. Estimates do not
+automatically deduct benefits from a real insurance balance.
 
-Users enter:
+## Reinforcement Learning Element
 
-- A dental procedure code, such as D1110 or D2740
-- An insurance provider name
+The response policy treats brief and detailed explanations as two actions.
 
-For supported codes, the application displays:
+- Helpful feedback produces a reward of +1.
+- Not-helpful feedback produces a reward of -1.
+- Each style is explored before the policy favors the highest average reward.
+- Ties favor the brief style.
 
-- Procedure name and category
-- Simulated coverage range
-- Predefined approval category
-- Documentation and limitation notes
+This is a small reinforcement-learning-inspired feedback mechanism,
+not training or fine-tuning of the language model. After initial
+exploration, the policy is greedy and has limited ability to discover
+changing preferences.
 
-**Provider limitation:** The provider name is displayed in the results but does not change the lookup. Current outputs are not specific to an insurer or individual plan.
-
-The application does not calculate actual out-of-pocket costs.
-
----
-
-## Key Features
-
-- **Structured Procedure Lookup**  
-  Retrieves predefined information from a Python dictionary.
-
-- **Input Normalization**  
-  Removes extra whitespace and standardizes procedure-code capitalization.
-
-- **Unsupported-Code Handling**  
-  Explains when a procedure is not included in the demo data.
-
-- **Interactive Streamlit Interface**  
-  Displays results and a table of supported procedure codes.
-
-- **Transparent Demonstration Outputs**  
-  Identifies estimates as simulated information rather than verified insurance determinations.
-
----
-
-## My Contributions
-
-- Built the Streamlit interface and results display.
-- Organized procedure information in a Python dictionary.
-- Separated lookup logic into its own module.
-- Added input normalization and unknown-code handling.
-- Created a table of supported demonstration procedures.
-- Included notices explaining the limits of the outputs.
-
----
-
-## Tech Stack
-
-- Python
-- Streamlit
-- pandas
-- Python dictionaries
-- Rule-based lookup logic
-- Git and GitHub
-
-LLM integration, prompt-based explanations, and insurance API access are future development goals.
-
----
-
-## How It Works
-
-1. The user enters a procedure code and provider name.
-2. The application normalizes the input.
-3. The lookup function checks the procedure code against predefined rules.
-4. A supported code returns its associated demonstration information.
-5. An unsupported code returns an explanation that an estimate is unavailable.
-6. Streamlit displays the results.
-
-The provider name is used for display only. There is no live policy verification or claim prediction.
-
----
-
-## Example Output
-
-**Input:**
-- Procedure: D2740
-- Insurance: Aetna
-
-**Demonstration output:**
-- Procedure: Porcelain Crown
-- Category: Major Restorative
-- Estimated Coverage: 40%–60%
-- Approval Likelihood: Medium
-- Notes: Pre-authorization is often recommended. Documentation and X-rays may be required.
-
-These values come from predefined demo rules. The approval label is not a measured probability, and entering Aetna does not make the result Aetna-specific.
-
----
+Feedback changes presentation only. It does not change benefits,
+calculations, sources, or demonstration notices.
 
 ## Run Locally
-
-### 1. Clone the repository
 
 ```bash
 git clone https://github.com/samirag2010/spartacus-dental-ai.git
 cd spartacus-dental-ai
-```
-
-### 2. Create a virtual environment
-
-```bash
 python -m venv .venv
 ```
 
-**Activate on Windows PowerShell:**
+Activate on Windows PowerShell:
 
 ```powershell
 .venv\Scripts\Activate.ps1
 ```
 
-**Activate on macOS or Linux:**
+Activate on macOS or Linux:
 
 ```bash
 source .venv/bin/activate
 ```
 
-### 3. Install dependencies
+Install and run:
 
 ```bash
 python -m pip install -r requirements.txt
-```
-
-### 4. Start the application
-
-```bash
 python -m streamlit run app.py
 ```
 
-The current version does not require an API key.
+Before the assignment branch is merged, switch to it:
 
----
+```bash
+git switch feature/agent-assignment
+```
+
+### Scripted Mode
+
+The app opens in scripted demonstration mode. Run the crown example
+without an API key. This mode does not test AI interpretation.
+
+### Live AI Mode
+
+Disable scripted mode and enter your own OpenAI API key in the
+password field. Alternatively, set `OPENAI_API_KEY` in the environment.
+
+The default model is `gpt-4o-mini`. The `OPENAI_MODEL` environment
+variable can override it with a compatible model.
+
+Never commit API keys. Live requests may incur API charges.
+
+## Example Conversation
+
+Initial request:
+
+> Estimate a crown under Demo Basic. The allowed amount is $1,000,
+> my remaining deductible is $50, and my remaining annual maximum
+> is $1,500.
+
+Observed result:
+
+- Patient share: $525
+- Insurance share: $475
+
+Follow-up:
+
+> What about Demo Plus?
+
+Observed result using the same amounts:
+
+- Patient share: $430
+- Insurance share: $570
+
+These results apply only to the fictional demonstration rules.
+
+## Evaluation
+
+Testing was performed in Google Colab.
+
+| Check group | Passed |
+|---|---:|
+| Benefits lookup and calculator | 8 |
+| Execution and session memory | 4 |
+| Mocked language integration | 4 |
+| Feedback policy and formatting | 4 |
+| Streamlit interface | 6 |
+| Total automated checks | 26 |
+
+Two live scenarios completed successfully: the initial crown estimate
+and a follow-up changing plans.
+
+The first live follow-up attempt was incorrectly classified as
+unsupported. The planner instructions were clarified, and the retry
+produced the expected result. This is a documented development finding,
+not evidence of perfect reliability.
+
+Mock tests validate integration behavior; they do not measure language
+model accuracy. The live sample is too small to establish general
+accuracy or safety.
+
+See [the evaluation notebook](notebooks/spartacus_agent_tests.ipynb)
+for executed checks and outputs.
+
+## Safety and Limitations
+
+- Uses fictional plans with explicit source labels.
+- Requests missing amounts instead of intentionally guessing them.
+- Validates numeric inputs and permitted execution actions.
+- Instructs the planner to reject diagnosis, fraud, and coverage guarantees.
+- Handles unavailable services and missing policy information.
+- Does not provide real claim predictions or approval probabilities.
+- Prompt-based boundaries are imperfect and require further evaluation.
+- No real patient information should be entered.
+- Session memory and feedback do not persist after the session ends.
 
 ## Repository Guide
 
-| File or Folder | Purpose |
+| Path | Purpose |
 |---|---|
-| [app.py](app.py) | Streamlit interface and results display |
-| [insurance_logic.py](insurance_logic.py) | Procedure dictionary and lookup function |
-| [requirements.txt](requirements.txt) | Python dependencies |
-| [docs/](docs/) | Demonstration screenshots |
-
----
+| `app.py` | Streamlit interface |
+| `agent.py` | Execution and session memory |
+| `agent_tools.py` | Benefits lookup and calculator |
+| `language_planner.py` | Structured language interpretation |
+| `feedback_policy.py` | Reward-based style selection and formatting |
+| `data/sample_plans.json` | Fictional policy data |
+| `notebooks/` | Evaluation notebook |
+| `insurance_logic.py` | Original prototype logic, retained for reference |
+| `docs/` | Earlier prototype screenshots |
+| `requirements.txt` | Runtime dependencies |
 
 ## Future Improvements
 
-- Integration with verified insurance information sources
-- Plan-specific rules and benefit calculations
-- LLM-assisted explanations grounded in retrieved information
-- Retrieval-augmented generation (RAG) for policy documents with source citations
-- Expanded input validation and testing
-- Patient-facing dashboard
-- Multi-user clinic support
-- Database integration using SQLite or PostgreSQL
-
-These features are planned and are not implemented in the current prototype.
-
----
-
-## What I Learned
-
-- Building interactive applications with Python and Streamlit
-- Organizing structured information using dictionaries
-- Separating interface code from application logic
-- Normalizing inputs and handling unsupported values
-- Presenting results with clear explanations and limitations
-- Defining a baseline workflow before adding more complex AI capabilities
-
----
-
-## Portfolio Context
-
-Spartacus is part of my personal technology portfolio, exploring insurance information accessibility and application development.
-
-The current version establishes a rule-based baseline for future work with verified data sources and AI-assisted explanations.
-
----
-
-## Contact
-
-- GitHub: https://github.com/samirag2010
-- LinkedIn: https://www.linkedin.com/in/samira-gevara
-- Email: samirad2012@hotmail.com
-
----
+- Broader evaluation of follow-ups and unsupported requests
+- Explicit confirmation when reusing financial details
+- Verified policy sources and richer benefit rules
+- Persistent preferences with appropriate privacy controls
+- Continued exploration in the feedback policy
 
 ## Disclaimer
 
-This project is for demonstration purposes only. Coverage ranges and approval categories are simulated, predefined values.
-
-It does not provide real insurance determinations, coverage guarantees, or clinical or financial advice. Actual benefits and costs must be confirmed with the insurer and the applicable plan.
+Educational demonstration only. Actual benefits and costs must be
+confirmed with the insurer and applicable plan.
