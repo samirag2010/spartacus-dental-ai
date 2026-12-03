@@ -1,0 +1,39 @@
+{
+  "notice": "Fictional plans for educational testing only. Not real insurance benefits.",
+  "plans": {
+    "Demo Basic": {
+      "source": "Spartacus fictional policy: Demo Basic, version 1",
+      "procedures": {
+        "D1110": {
+          "coverage_percent": 100,
+          "deductible_applies": false
+        },
+        "D2391": {
+          "coverage_percent": 80,
+          "deductible_applies": true
+        },
+        "D2740": {
+          "coverage_percent": 50,
+          "deductible_applies": true
+        }
+      }
+    },
+    "Demo Plus": {
+      "source": "Spartacus fictional policy: Demo Plus, version 1",
+      "procedures": {
+        "D1110": {
+          "coverage_percent": 100,
+          "deductible_applies": false
+        },
+        "D2391": {
+          "coverage_percent": 90,
+          "deductible_applies": true
+        },
+        "D2740": {
+          "coverage_percent": 60,
+          "deductible_applies": true
+        }
+      }
+    }
+  }
+}

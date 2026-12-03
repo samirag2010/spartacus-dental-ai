@@ -1,85 +1,172 @@
-# app.py
+"""Streamlit interface for the Spartacus dental benefits agent."""
 
+import os
 import streamlit as st
-import pandas as pd
-from insurance_logic import analyze_procedure, PROCEDURE_RULES
+
+from agent import execute_plan
+from language_planner import run_request
+from feedback_policy import (
+    new_policy,
+    choose_style,
+    record_feedback,
+    format_response,
+)
 
 
 st.set_page_config(
-    page_title="Spartacus Dental AI",
+    page_title="Spartacus Dental Agent",
     page_icon="🦷",
-    layout="centered"
+    layout="centered",
 )
 
-
-st.title("🦷 Spartacus Dental AI Assistant")
-st.write(
-    "A rule-based AI-style assistant that estimates dental insurance coverage, "
-    "approval likelihood, and documentation needs."
-)
-
+st.title("🦷 Spartacus Dental Agent")
+st.write("Explore fictional dental benefits and estimated patient costs.")
 st.warning(
-    "Educational demo only. This tool does not provide real insurance determinations."
+    "Educational demo using fictional plans. No real policy verification, "
+    "diagnosis, or coverage guarantees. Do not enter personal patient data."
 )
 
+if "memory" not in st.session_state:
+    st.session_state.memory = {}
+if "policy" not in st.session_state:
+    st.session_state.policy = new_policy()
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "latest_result" not in st.session_state:
+    st.session_state.latest_result = None
+if "rated" not in st.session_state:
+    st.session_state.rated = False
 
-st.divider()
+with st.sidebar:
+    st.header("Settings")
+    demo_mode = st.checkbox("Scripted demo mode", value=True)
+    st.caption(
+        "Demo mode uses a predefined plan without an AI call. "
+        "Turn it off to interpret typed requests with OpenAI."
+    )
 
-st.header("Analyze a Dental Procedure")
+    api_key = st.text_input(
+        "OpenAI API key",
+        type="password",
+        help="Used for this session. Never commit your key to GitHub.",
+    )
 
-procedure_code = st.text_input(
-    "Enter dental procedure code",
-    placeholder="Example: D2740"
+    if st.button("Reset conversation and feedback"):
+        for name in (
+            "memory", "policy", "messages", "latest_result", "rated"
+        ):
+            st.session_state.pop(name, None)
+        st.rerun()
+
+    st.subheader("Feedback memory")
+    st.json(st.session_state.policy)
+    st.caption("Conversation and feedback reset when the session ends.")
+
+st.caption(
+    "Supported fictional plans: Demo Basic and Demo Plus. "
+    "Procedures: D1110 cleaning, D2391 filling, D2740 crown."
 )
 
-insurance_provider = st.text_input(
-    "Enter insurance provider",
-    placeholder="Example: Aetna, Delta Dental, Cigna"
-)
+if demo_mode:
+    st.info("Scripted mode: these examples do not test AI interpretation.")
+    selected_plan = st.selectbox(
+        "Fictional plan", ["Demo Basic", "Demo Plus"]
+    )
 
-if st.button("Analyze Coverage"):
-    if not procedure_code:
-        st.error("Please enter a dental procedure code.")
-    else:
-        result = analyze_procedure(procedure_code, insurance_provider)
+    if st.button("Run scripted crown estimate"):
+        plan = {
+            "action": "estimate",
+            "plan_name": selected_plan,
+            "procedure_code": "D2740",
+            "allowed_amount": 1000,
+            "deductible_remaining": 50,
+            "annual_max_remaining": 1500,
+        }
+        outcome = execute_plan(plan)
+        outcome["plan"] = plan
+        st.session_state.pending = (
+            f"Scripted crown estimate under {selected_plan}", outcome
+        )
+else:
+    st.write(
+        "**Example:** Estimate a crown under Demo Basic. The allowed amount "
+        "is $1,000, my remaining deductible is $50, and my remaining "
+        "annual maximum is $1,500."
+    )
 
-        st.subheader("Coverage Estimate")
+    with st.form("request_form"):
+        request = st.text_input("Your request", max_chars=2000)
+        submitted = st.form_submit_button("Ask Spartacus")
 
-        st.write(f"**Procedure Code:** {result['procedure_code']}")
-        st.write(f"**Procedure Name:** {result['procedure_name']}")
-        st.write(f"**Insurance Provider:** {result['insurance_provider']}")
-        st.write(f"**Category:** {result['category']}")
-        st.write(f"**Estimated Coverage:** {result['estimated_coverage']}")
-        st.write(f"**Approval Likelihood:** {result['approval_likelihood']}")
-        st.write(f"**Notes:** {result['notes']}")
+    if submitted:
+        key = api_key or os.getenv("OPENAI_API_KEY")
 
-        st.info(result["disclaimer"])
+        if not request.strip():
+            st.error("Please enter a request.")
+        elif not key:
+            st.error("Enter an API key in the sidebar, or use scripted demo mode.")
+        else:
+            from openai import OpenAI
 
+            with st.spinner("Planning and checking tools..."):
+                try:
+                    client = OpenAI(
+                        api_key=key, timeout=30.0, max_retries=0
+                    )
+                    outcome = run_request(
+                        request,
+                        memory=st.session_state.memory,
+                        client=client,
+                    )
+                    st.session_state.pending = (request, outcome)
+                except Exception:
+                    st.error("Could not connect. Check your API configuration.")
 
-st.divider()
+if "pending" in st.session_state:
+    request, outcome = st.session_state.pop("pending")
+    style = choose_style(st.session_state.policy)
+    answer = format_response(outcome, style)
 
-st.header("Demo Procedure Codes")
+    st.session_state.memory = outcome["memory"]
+    st.session_state.latest_result = outcome
+    st.session_state.latest_style = style
+    st.session_state.rated = False
+    st.session_state.messages.extend([
+        {"role": "user", "text": request},
+        {"role": "assistant", "text": answer},
+    ])
 
-demo_data = []
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.write(message["text"])
 
-for code, details in PROCEDURE_RULES.items():
-    demo_data.append({
-        "Code": code,
-        "Procedure": details["name"],
-        "Category": details["category"],
-        "Estimated Coverage": details["coverage"],
-        "Approval Likelihood": details["approval"]
-    })
+latest = st.session_state.latest_result
 
-df = pd.DataFrame(demo_data)
-st.dataframe(df, use_container_width=True)
+if latest is not None:
+    with st.expander("Plan and tool activity"):
+        st.json(latest.get("plan", {}))
+        for step in latest["trace"]:
+            st.write(f"- {step}")
 
+    if latest["ok"]:
+        st.caption(
+            f"Explanation style: {st.session_state.latest_style}. "
+            "Was this explanation helpful?"
+        )
+        yes, no = st.columns(2)
 
-st.divider()
+        helpful = yes.button(
+            "Helpful", disabled=st.session_state.rated
+        )
+        unhelpful = no.button(
+            "Not helpful", disabled=st.session_state.rated
+        )
 
-st.header("Project Purpose")
-st.write(
-    "Spartacus was designed to simulate how AI and structured data could help "
-    "dental clinics quickly understand insurance coverage, reduce manual lookup time, "
-    "and improve patient cost transparency."
-)
+        if helpful or unhelpful:
+            st.session_state.policy = record_feedback(
+                st.session_state.policy,
+                st.session_state.latest_style,
+                helpful,
+            )
+            st.session_state.rated = True
+            st.rerun()
