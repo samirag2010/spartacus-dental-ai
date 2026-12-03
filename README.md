@@ -4,7 +4,10 @@ Spartacus is an educational AI agent that interprets dental-benefit
 questions, retrieves fictional plan information, calculates estimated
 costs, and adapts explanation styles using user feedback.
 
-Developed by Samira Gevara.
+## Group C&S
+
+- Samira Gevara
+- Chrishandra Lewich
 
 ## Project Scope
 
